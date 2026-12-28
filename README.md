@@ -74,12 +74,14 @@ Serve the Vite build with Express (single origin) by setting `NODE_ENV=productio
 
 ## Local clock and weather
 
-The small navbar box shows the visitor's local time and, after browser geolocation permission, the approximate city, temperature in Celsius and current weather icon. Time updates at minute boundaries. Weather updates every 15 minutes while the visitor is on public pages. Admin pages never prompt for location. No weather API keys or new environment variables are needed for this personal, non-commercial portfolio.
+The small navbar box shows the visitor's local time and, after browser geolocation permission, the approximate city, temperature in Celsius and current weather icon. Time updates at minute boundaries. Weather updates every 15 minutes while the visitor is on public desktop pages (at least 1024 CSS pixels wide and not touch-only). Mobile, tablet and admin views never start location requests, weather API calls or clock timers. Resizing below the breakpoint unmounts the clock and cancels weather refreshes. No weather API keys or new environment variables are needed for this personal, non-commercial portfolio.
 
-The browser calls Open-Meteo (weather) and BigDataCloud's free client-side reverse-geocoding endpoint (city name) using coordinates rounded to two decimal places. Coordinates are held in memory for the current app session and are never sent to the portfolio API or stored in MongoDB. If location is denied or unavailable, local time remains visible; the visitor can open the box to see details or retry. No IP-based fallback is used. Weather provider attribution appears in the box details. Geolocation requires HTTPS or localhost. Check the providers' terms before commercial use.
+The browser calls Open-Meteo (weather) and BigDataCloud's free client-side reverse-geocoding endpoint (city name) using coordinates rounded to two decimal places. Coordinates are held in memory for the current app session and are never sent to the portfolio API or stored in MongoDB. If location is denied or unavailable, local time remains visible with an inline retry control when appropriate. No IP-based fallback is used. The successful weather display is not clickable; provider attribution appears in the desktop footer. Geolocation requires HTTPS or localhost. Check the providers' terms before commercial use.
 
-Run the new weather-service unit tests separately with:
+Selected Work remains a grid on desktop and uses a swipeable, horizontally snapping carousel below 1024px or on touch-only devices. On smaller screens, swiping advances projects and the existing overlay arrows advance screenshots. The separate All Projects page remains unchanged.
+
+Run the new weather-service and responsive-rule unit tests separately with:
 
 ```bash
-node --test client/test/weather.test.js
+node --test client/test/*.test.js
 ```

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import useDesktopViewport, { weatherEnabled } from '../hooks/useDesktopViewport.js';
 import {
   approximateCoordinates,
   fetchCurrentWeather,
@@ -12,7 +13,10 @@ export const useWeather = () => useContext(WeatherContext);
 
 export default function WeatherProvider({ children }) {
   const { pathname } = useLocation();
-  const publicPage = !/^\/admin(?:\/|$)/i.test(pathname);
+  const desktop = useDesktopViewport();
+  const enabled = weatherEnabled(desktop, pathname);
+  const active = useRef(false);
+  const generation = useRef(0);
   const requested = useRef(false);
   const pending = useRef(false);
   const [coords, setCoords] = useState(null);
@@ -22,16 +26,18 @@ export default function WeatherProvider({ children }) {
   const [weatherStatus, setWeatherStatus] = useState('idle');
 
   function requestLocation() {
-    if (pending.current) return;
+    if (!active.current || pending.current) return;
     requested.current = true;
     if (!navigator.geolocation) {
       setLocationStatus('unsupported');
       return;
     }
     pending.current = true;
+    const requestId = ++generation.current;
     setLocationStatus('loading');
     navigator.geolocation.getCurrentPosition(
       ({ coords: position }) => {
+        if (!active.current || requestId !== generation.current) return;
         pending.current = false;
         try {
           setCoords(approximateCoordinates(position));
@@ -41,6 +47,7 @@ export default function WeatherProvider({ children }) {
         }
       },
       (error) => {
+        if (!active.current || requestId !== generation.current) return;
         pending.current = false;
         setCoords(null);
         setWeather(null);
@@ -52,14 +59,30 @@ export default function WeatherProvider({ children }) {
     );
   }
 
-  // Request automatically once per mounted app. Admin-only visits never request location.
+  // Only desktop public pages start geolocation. Disabling the feature invalidates
+  // pending browser callbacks, clears memory and triggers fetch/interval cleanup.
   useEffect(() => {
-    if (publicPage && !requested.current) requestLocation();
-  }, [publicPage]);
+    active.current = enabled;
+    if (!enabled) {
+      setCoords(null);
+      setCity('');
+      setWeather(null);
+      setLocationStatus('idle');
+      setWeatherStatus('idle');
+      return;
+    }
+    if (!requested.current) requestLocation();
+    return () => {
+      active.current = false;
+      generation.current += 1;
+      requested.current = false;
+      pending.current = false;
+    };
+  }, [enabled]);
 
   // Stop updating weather if the visitor revokes permission.
   useEffect(() => {
-    if (!publicPage || !navigator.permissions?.query) return;
+    if (!enabled || !navigator.permissions?.query) return;
     let active = true;
     let permission;
     const changed = () => {
@@ -84,10 +107,10 @@ export default function WeatherProvider({ children }) {
       active = false;
       permission?.removeEventListener('change', changed);
     };
-  }, [publicPage]);
+  }, [enabled]);
 
   useEffect(() => {
-    if (!publicPage || !coords) return;
+    if (!enabled || !coords) return;
     const controller = new AbortController();
     setCity('');
     fetchCity(coords, controller.signal)
@@ -96,10 +119,10 @@ export default function WeatherProvider({ children }) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [publicPage, coords]);
+  }, [enabled, coords]);
 
   useEffect(() => {
-    if (!publicPage || !coords) return;
+    if (!enabled || !coords) return;
     const controller = new AbortController();
     let inFlight = false;
     async function update() {
@@ -127,11 +150,11 @@ export default function WeatherProvider({ children }) {
       controller.abort();
       clearInterval(interval);
     };
-  }, [publicPage, coords]);
+  }, [enabled, coords]);
 
   return (
     <WeatherContext.Provider
-      value={{ city, weather, locationStatus, weatherStatus, requestLocation }}
+      value={{ enabled, city, weather, locationStatus, weatherStatus, requestLocation }}
     >
       {children}
     </WeatherContext.Provider>

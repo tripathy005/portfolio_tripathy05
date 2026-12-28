@@ -4,9 +4,11 @@ import { Menu, X, FileText } from 'lucide-react';
 import { useData } from '../../context/DataContext.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';
 import WeatherClock from '../common/WeatherClock.jsx';
+import { useWeather } from '../../context/WeatherContext.jsx';
 
 export default function Navbar() {
   const { profile: p } = useData();
+  const { enabled } = useWeather();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
@@ -44,7 +46,7 @@ export default function Navbar() {
             </Link>
           )}
         </nav>
-        <WeatherClock />
+        {enabled && <WeatherClock />}
       </div>
     </header>
   );
