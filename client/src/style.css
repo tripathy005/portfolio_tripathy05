@@ -1389,3 +1389,55 @@ textarea::placeholder {
     gap: 8px;
   }
 }
+
+/* Admin entry and return navigation */
+.login-form {
+  position: relative;
+}
+.login-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+.login-form > .brand {
+  justify-self: start;
+  max-width: calc(100% - 50px);
+}
+.login-password-group {
+  display: grid;
+  gap: 8px;
+}
+.password-field {
+  position: relative;
+  display: block;
+}
+.password-field input {
+  display: block;
+  padding-right: 48px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+  border-radius: 5px;
+}
+.password-toggle:hover {
+  color: var(--text);
+  background: var(--raised);
+}
+@media (max-width: 620px) {
+  .admin-sidebar-actions .admin-portfolio-link span {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .admin-sidebar-actions .logout span {
+    display: none;
+  }
+}

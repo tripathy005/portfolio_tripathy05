@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import ThemeToggle from '../common/ThemeToggle.jsx';
-import { LayoutDashboard, Mail, FolderOpen, UserRound, LogOut } from 'lucide-react';
+import { LayoutDashboard, Mail, FolderOpen, UserRound, LogOut, House } from 'lucide-react';
 
 export default function AdminSidebar({ tab, setTab, logout }) {
   const tabs = [
@@ -32,9 +32,23 @@ export default function AdminSidebar({ tab, setTab, logout }) {
         ))}
       </nav>
       <div className="admin-sidebar-actions">
+        <Link
+          to="/"
+          className="button secondary admin-portfolio-link"
+          aria-label="View portfolio"
+          title="View portfolio"
+        >
+          <House size={17} aria-hidden="true" />
+          <span>View portfolio</span>
+        </Link>
         <ThemeToggle showLabel />
-        <button className="button secondary logout" onClick={logout}>
-          <LogOut size={16} /> Sign out
+        <button
+          className="button secondary logout"
+          onClick={logout}
+          aria-label="Sign out"
+          title="Sign out"
+        >
+          <LogOut size={16} /> <span>Sign out</span>
         </button>
       </div>
     </aside>
