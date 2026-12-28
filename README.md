@@ -59,9 +59,76 @@ npm run build
 
 Tests use dependency-injected in-memory models and mock mail and upload delivery, not a live MongoDB database or a live Resend account. Verify real database and email delivery after setting environment variables. To preview the built UI without a server, run `npm run preview -w client`; public pages use the bundled seed data if the API is unavailable. Contact and admin need the server.
 
-## Production (later)
+## Production: Cloudflare Pages + Render (not deployed yet)
 
-Serve the Vite build with Express (single origin) by setting `NODE_ENV=production` and `FRONTEND_ORIGIN` to the actual HTTPS website origin. Build first with `npm run build`, then `npm start`. Configure secure environment secrets on the hosting provider, persistent MongoDB, HTTPS, and Resend. No production deployment is included in this commit. If behind a trusted reverse proxy, configure Express trust proxy for the actual infrastructure before relying on IP-based rate limiting; review production security and abuse protection.
+The React frontend and private admin routes run on Cloudflare Pages. Express runs as a separate Render web service. The Pages Function at `functions/api/[[path]].js` proxies only `/api` requests to Render, preserving the JWT cookie, uploads and downloads. React continues using relative API URLs, just like the local Vite proxy. No cross-site admin cookies or frontend API URL are required. Static pages and assets do not invoke the Function.
+
+### 1. Prepare the Render backend
+
+Create a **Web Service**, choose the GitHub repository, and select `portfolio-redesign` (or the reviewed branch when ready).
+
+| Setting | Value |
+| --- | --- |
+| Instance type | Free |
+| Runtime | Node |
+| Root directory | Leave blank (repository root) |
+| Build command | `npm ci --omit=dev` |
+| Start command | `npm start` |
+| Health check path | `/api/health` |
+
+Use the repository root because the server and client share a workspace lockfile and seed data.
+
+Set these environment variables in Render:
+
+```dotenv
+NODE_VERSION=22
+NODE_ENV=production
+API_ONLY=true
+FRONTEND_ORIGIN=https://YOUR-PROJECT.pages.dev
+API_PROXY_SECRET=YOUR_RANDOM_PROXY_SECRET
+MONGODB_URI=
+JWT_SECRET=
+ADMIN_EMAIL=
+ADMIN_PASSWORD_HASH=
+RESEND_API_KEY=
+RESEND_FROM=
+CONTACT_TO=
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+Generate the proxy secret separately from the JWT secret using the random-secret command in Local setup. Use the same proxy secret on both hosts; never expose it in Vite variables or commit it. Render sets PORT automatically. Allow the Render service's outbound IP ranges in MongoDB Atlas network access and use a dedicated database user. Once the service is running, check `https://YOUR-SERVICE.onrender.com/api/health`. Other API requests require the Pages proxy's secret, and admin actions still require JWT authentication.
+
+### 2. Prepare Cloudflare Pages
+
+Connect the same GitHub repository and production branch to a **Pages** project (not a standalone Worker or container).
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `portfolio-redesign` |
+| Root directory | Leave blank (repository root) |
+| Framework preset | None / Vite |
+| Build command | `npm run build` |
+| Build output directory | `client/dist` |
+
+Set production variables under Settings > Variables and Secrets:
+
+- `NODE_VERSION`: `22` (build variable).
+- `RENDER_API_ORIGIN`: the HTTPS Render service origin, e.g. `https://YOUR-SERVICE.onrender.com` (no API path).
+- `API_PROXY_SECRET`: the same value as Render; store as an encrypted secret.
+
+The root-level `functions/` directory must remain next to the root package.json, not inside `client/dist`. The build automatically copies `client/public/_routes.json` and `_headers` to the output. The former limits Functions invocations to API traffic; the latter sets static response security headers. Set Render's FRONTEND_ORIGIN to the exact production Pages origin once known. Do not share production API credentials with arbitrary preview deployments.
+
+### 3. Verify before going live
+
+- Open the Pages site and a directly entered project, resume and admin URL.
+- Test `/api/health` through Pages, admin sign-in/out, protected CRUD, the public contact form, inbox, uploads and resume viewing/download.
+- Confirm a direct request to Render's protected API without the proxy secret returns 403, and a request through Pages without an admin session returns 401 for admin-only data.
+- Confirm weather/geolocation, light/dark themes and browser console/CSP on desktop and mobile.
+- Free Render services can sleep, so the initial API request may be slow. The proxy returns JSON errors rather than upstream HTML when unavailable; retry after the service wakes. Rate limits are per visitor but in-memory and reset on backend restart. The proxy is not a substitute for authentication, validation or abuse monitoring.
+
+Local development is unchanged. To use the previous single-origin deployment instead, leave API_ONLY off and API_PROXY_SECRET unset, build with `npm run build`, then serve the frontend with `npm start` and set FRONTEND_ORIGIN to the actual HTTPS website.
 
 ## Review checklist
 

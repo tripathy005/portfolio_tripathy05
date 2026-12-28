@@ -4,7 +4,9 @@ import { contactEmail } from './emailTemplate.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import { timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { Resend } from 'resend';
@@ -32,6 +34,30 @@ export function createApp({
 } = {}) {
   const app = express(),
     production = env.NODE_ENV === 'production';
+  const apiOnly = env.API_ONLY === 'true';
+  const proxySecret = env.API_PROXY_SECRET;
+  if ((apiOnly || proxySecret) && (!proxySecret || proxySecret.length < 32)) {
+    throw Error('API-only hosting requires API_PROXY_SECRET (at least 32 characters)');
+  }
+  const proxyRateLimit = proxySecret ? {
+    keyGenerator: (req) => ipKeyGenerator(req.portfolioClientIp || req.ip),
+  } : {};
+  if (proxySecret) {
+    app.use('/api', (req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+      // Render must be able to probe health before the frontend is deployed.
+      if (req.path === '/health' && ['GET', 'HEAD'].includes(req.method)) return next();
+      const expected = Buffer.from(proxySecret);
+      const provided = Buffer.from(req.get('x-portfolio-proxy-secret') || '');
+      if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+        return res.status(403).json({ error: 'API access requires the configured frontend proxy' });
+      }
+      const clientIp = req.get('x-portfolio-client-ip');
+      // Only the authenticated proxy can provide an IP for rate limiting.
+      if (clientIp && isIP(clientIp)) req.portfolioClientIp = clientIp;
+      next();
+    });
+  }
   const db = models;
   const uploadAsset = assetUploader || createAssetUploader(env);
   const origins = new Set([env.FRONTEND_ORIGIN || 'http://localhost:5173']);
@@ -162,6 +188,7 @@ export function createApp({
   app.post(
     '/api/contact',
     rateLimit({
+      ...proxyRateLimit,
       windowMs: 60 * 60 * 1000,
       limit: 5,
       standardHeaders: 'draft-8',
@@ -179,6 +206,7 @@ export function createApp({
   app.post(
     '/api/admin/login',
     rateLimit({
+      ...proxyRateLimit,
       windowMs: 15 * 60 * 1000,
       limit: 10,
       standardHeaders: 'draft-8',
@@ -270,7 +298,7 @@ export function createApp({
     res.json(data);
   });
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
-  if (production) {
+  if (production && !apiOnly) {
     const dir = fileURLToPath(new URL('../../client/dist/', import.meta.url));
     app.use(express.static(dir));
     app.get(/.*/, (_req, res) => res.sendFile(path.join(dir, 'index.html')));

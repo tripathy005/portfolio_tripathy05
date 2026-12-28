@@ -6,7 +6,7 @@ import { createApp } from '../src/app.js';
 import { contactEmail } from '../src/emailTemplate.js';
 const email = 'admin@example.com',
   password = 'test-pass-123';
-function setup({ fail = false, assetUploader } = {}) {
+function setup({ fail = false, assetUploader, env: overrides = {} } = {}) {
   const state = { messages: [], profile: null, projects: [] };
   const query = (arr) => ({
     sort() {
@@ -88,6 +88,7 @@ function setup({ fail = false, assetUploader } = {}) {
     ADMIN_PASSWORD_HASH: bcrypt.hashSync(password, 4),
     JWT_SECRET: 'test-only-secret-at-least-thirty-two-characters',
     FRONTEND_ORIGIN: 'http://localhost:5173',
+    ...overrides,
   };
   const app = createApp({
     env,
@@ -106,6 +107,38 @@ const contact = {
   subject: 'Hello',
   message: 'I would like to discuss a project.',
 };
+const proxySecret = 'test-proxy-secret-at-least-32-characters';
+const splitEnv = { API_ONLY: 'true', API_PROXY_SECRET: proxySecret, NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://portfolio.pages.dev' };
+
+test('split hosting permits health but rejects untrusted direct API access', async () => {
+  assert.throws(() => createApp({ env: { API_ONLY: 'true' } }), /API_PROXY_SECRET/);
+  const { app } = setup({ env: splitEnv });
+  await request(app).get('/api/health').expect(200);
+  await request(app).get('/api/profile').expect(403);
+  await request(app).post('/api/contact').set('x-portfolio-proxy-secret', 'wrong').send(contact).expect(403);
+  await request(app).get('/api/profile').set('x-portfolio-proxy-secret', proxySecret).expect('Cache-Control', 'no-store').expect(200);
+  await request(app).get('/api/admin/messages').set('x-portfolio-proxy-secret', proxySecret).expect(401);
+  await request(app).post('/api/contact').set('x-portfolio-proxy-secret', proxySecret).set('Origin', 'https://untrusted.example').send(contact).expect(403);
+  await request(app).get('/projects').expect(404);
+});
+
+test('split hosting preserves secure admin cookie and logout', async () => {
+  const { app } = setup({ env: splitEnv });
+  const login = await request(app).post('/api/admin/login').set('x-portfolio-proxy-secret', proxySecret).set('Origin', splitEnv.FRONTEND_ORIGIN).send({ email, password }).expect(200);
+  const cookie = login.headers['set-cookie'][0];
+  for (const part of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Path=\/api/i]) assert.match(cookie, part);
+  await request(app).get('/api/admin/session').set('x-portfolio-proxy-secret', proxySecret).set('Cookie', cookie.split(';')[0]).expect(200);
+  const logout = await request(app).post('/api/admin/logout').set('x-portfolio-proxy-secret', proxySecret).set('Cookie', cookie.split(';')[0]).set('Origin', splitEnv.FRONTEND_ORIGIN).send({}).expect(200);
+  assert.match(logout.headers['set-cookie'][0], /Expires=/i);
+});
+
+test('authenticated proxy retains per-visitor rate limits', async () => {
+  const { app } = setup({ env: splitEnv });
+  const send = (ip) => request(app).post('/api/contact').set('x-portfolio-proxy-secret', proxySecret).set('x-portfolio-client-ip', ip).send(contact);
+  for (let i = 0; i < 5; i++) await send('192.0.2.10').expect(201);
+  await send('192.0.2.10').expect(429);
+  await send('192.0.2.11').expect(201);
+});
 test('contact is stored and notification is marked sent', async () => {
   const { app, state } = setup();
   const r = await request(app).post('/api/contact').send(contact).expect(201);
