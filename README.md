@@ -1,6 +1,6 @@
 # Satyaprakash | Developer Portfolio
 
-MERN portfolio with React + Vite + Tailwind CSS, Express, MongoDB, JWT and Resend. This is the redesign; the original `main` branch remains unchanged.
+MERN portfolio with React + Vite + Tailwind CSS, Express, MongoDB, JWT, Resend and Cloudinary. This is the redesign; the original `main` branch remains unchanged.
 
 ## Local setup
 
@@ -9,11 +9,11 @@ Requires Node.js 22+ and a running MongoDB instance (local or Atlas).
 1. Run `npm ci` in the repository root.
 2. Copy `server/.env.example` to `server/.env`.
 3. Set `MONGODB_URI`, `ADMIN_EMAIL`, and a random JWT secret (32+ characters). Generate a secret with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
-4. Generate a bcrypt password hash without putting the password in shell history: run `node --input-type=module` from the root, then `import bcrypt from 'bcryptjs'; console.log(await bcrypt.hash('YOUR_PASSWORD', 12))` in the interactive prompt. Copy the hash into `ADMIN_PASSWORD_HASH`. Never commit your actual credentials. Use a strong unique password.
+4. Generate a bcrypt password hash without putting the password in shell history: run `node` from the root, then `console.log(await require("bcryptjs").hash("YOUR_PASSWORD", 12))` in the Node REPL, then `.exit`. Copy the hash into `ADMIN_PASSWORD_HASH`. Never commit your actual credentials. Use a strong unique password.
 5. Set `RESEND_API_KEY`, `RESEND_FROM` and `CONTACT_TO`. With Resend's test sender, delivery is restricted to the account owner's approved address; verify a domain if needed for production. The form uses the visitor's email as Reply-To, not From.
 6. Run `npm run dev`. Public frontend: http://localhost:5173. Private admin: http://localhost:5173/admin. The frontend dev proxy forwards API calls to port 5000.
 
-The initial profile and projects are inserted into the database on first startup. GitHub and LinkedIn links are editable in admin Profile; the LinkedIn link came from the old portfolio and needs confirmation. No invented demo URLs, resume file, or project screenshots have been supplied. Add those URLs in the admin panel. The approved transparent folded-arms portrait is bundled in `client/public/portrait.webp`.
+The initial profile and projects are inserted into the database on first startup. GitHub and LinkedIn links are editable in admin Profile; the LinkedIn link came from the old portfolio and needs confirmation. No invented demo URLs, resume file, or project screenshots have been supplied. Upload the resume and screenshots in the admin panel. The user-selected portrait is configured in `shared/portfolio.json` and preserved.
 
 ## What is implemented
 
@@ -21,7 +21,32 @@ The initial profile and projects are inserted into the database on first startup
 - JWT authentication using an HttpOnly cookie; same-origin API, origin checks, request validation, rate limits, protected admin endpoints.
 - Contact persists into MongoDB before sending a Resend notification. Failed delivery is shown in the inbox and can be retried. No visitor mailbox login needed.
 - Admin overview, inbox read/unread, starred, archived, deletion, reply via email client, project CRUD and editable profile/skills/experience/education/links.
-- Portrait, resume and screenshot changes currently use uploaded/static or externally hosted asset URLs; no binary upload service is configured.
+- Cloudinary uploads for project screenshots, experience logos and resume PDFs. Screenshots can be reordered and removed from the project. Legacy screenshot URLs remain supported.
+- Theme toggle (dark by default), screenshot carousels and styled HTML contact emails.
+- Removing or replacing an upload removes its reference from the portfolio when saved; the original Cloudinary asset is retained. Delete unused files manually in the Cloudinary console.
+
+## Cloudinary setup
+
+Set these values in `server/.env` using the API credentials from your Cloudinary product environment:
+
+```dotenv
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+Never put these credentials in the React client. Restart the API after editing the environment. In Cloudinary Security settings enable **Allow delivery of PDF and ZIP files** if PDF delivery is blocked on the Free plan. Only upload a resume intended to be publicly downloadable.
+
+In the admin dashboard, open Projects to upload up to 12 JPEG, PNG or WebP screenshots per project, then save. Profile supports uploading a PDF resume and one logo per experience entry. Each upload is limited to 8 MB. MongoDB stores metadata, not binary data. Resume downloads use the server endpoint `/api/resume`. Existing records do not require a migration. For a project with existing URL images, uploaded gallery images take precedence; clear the legacy URL if you want to remove the fallback too.
+
+## Frontend structure
+
+- `main.jsx`: React entry point only.
+- `App.jsx`: routes and providers.
+- `pages/`: home, projects, case study, admin and login.
+- `components/common/`, `components/layout/`, `components/portfolio/`, `components/admin/`: reusable UI and feature components.
+- `context/`: portfolio data and theme state.
+- `services/`: HTTP API and upload calls.
 
 ## Build and test
 
@@ -30,7 +55,7 @@ npm test
 npm run build
 ```
 
-Tests use dependency-injected in-memory models and mock mail delivery, not a live MongoDB database or a live Resend account. Verify real database and email delivery after setting environment variables. To preview the built UI without a server, run `npm run preview -w client`; public pages use the bundled seed data if the API is unavailable. Contact and admin need the server.
+Tests use dependency-injected in-memory models and mock mail and upload delivery, not a live MongoDB database or a live Resend account. Verify real database and email delivery after setting environment variables. To preview the built UI without a server, run `npm run preview -w client`; public pages use the bundled seed data if the API is unavailable. Contact and admin need the server.
 
 ## Production (later)
 
