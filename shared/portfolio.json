@@ -7,7 +7,7 @@
     "github":"https://github.com/tripathy005",
     "linkedin":"https://www.linkedin.com/in/satyaprakash-tripathy-32b97b302",
     "resumeUrl":"",
-    "portraitUrl":"/portrait.webp",
+    "portraitUrl":"/portrait.png",
     "skills":[{"label":"Frontend","value":"React · JavaScript · HTML · CSS · Tailwind"},{"label":"Backend","value":"Node.js · Express · REST APIs · JWT"},{"label":"Databases","value":"MongoDB · MySQL"},{"label":"Tools","value":"Git · GitHub · Postman"}],
     "experience":[{"company":"Ishvara Tech Consulting Pvt. Ltd.","role":"Full Stack Developer (MERN) Intern","date":"2026","description":"MERN development, AI integration exposure and team collaboration."},{"company":"Tetra Trion, Bhubaneswar","role":"Full Stack Developer Intern","date":"Sep 2024 – Feb 2025","description":"Built the BookHUB eBook platform using MERN and JWT authentication."},{"company":"InternPe","role":"Web Development Intern","date":"2024","description":"Web development training and practical tasks."}],
     "education":[{"title":"Master of Computer Applications","detail":"United School of Business Management, Bhubaneswar · 2025–present"},{"title":"Bachelor of Computer Applications","detail":"Institute of Business Management & Technology · 2022–2025"}],
