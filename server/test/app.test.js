@@ -303,3 +303,12 @@ test('persist screenshot metadata, company logo and PDF resume', async () => {
     .send({ read: true })
     .expect(401);
 });
+
+test('CSP permits only the configured weather-provider origins alongside the portfolio API', async () => {
+  const { app } = setup();
+  const res = await request(app).get('/api/health').expect(200);
+  assert.match(
+    res.headers['content-security-policy'],
+    /connect-src 'self' https:\/\/api\.open-meteo\.com https:\/\/api\.bigdatacloud\.net(?:;|$)/,
+  );
+});

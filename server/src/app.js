@@ -76,6 +76,7 @@ export function createApp({
           imgSrc: ["'self'", 'data:', 'https:'],
           styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
           fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          connectSrc: ["'self'", 'https://api.open-meteo.com', 'https://api.bigdatacloud.net'],
         },
       },
     }),
@@ -283,16 +284,14 @@ export function createApp({
           : err.code === 11000
             ? 409
             : err.status || 500;
-    res
-      .status(status)
-      .json({
-        error:
-          status === 500
-            ? 'Server error'
-            : err.code === 11000
-              ? 'That project slug already exists'
-              : err.message,
-      });
+    res.status(status).json({
+      error:
+        status === 500
+          ? 'Server error'
+          : err.code === 11000
+            ? 'That project slug already exists'
+            : err.message,
+    });
   });
   return app;
 }

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Menu, X, FileText } from 'lucide-react';
 import { useData } from '../../context/DataContext.jsx';
 import ThemeToggle from '../common/ThemeToggle.jsx';
+import WeatherClock from '../common/WeatherClock.jsx';
 
 export default function Navbar() {
   const { profile: p } = useData();
@@ -43,6 +44,7 @@ export default function Navbar() {
             </Link>
           )}
         </nav>
+        <WeatherClock />
       </div>
     </header>
   );
