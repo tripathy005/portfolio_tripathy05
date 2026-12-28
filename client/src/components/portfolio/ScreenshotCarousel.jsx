@@ -16,9 +16,7 @@ export default function ScreenshotCarousel({ images, title, large = false }) {
     const target = Math.max(0, Math.min(images.length - 1, i));
     track.current?.scrollTo({
       left: track.current.clientWidth * target,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'instant'
-        : 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
     });
     setIndex(target);
   };
@@ -45,32 +43,33 @@ export default function ScreenshotCarousel({ images, title, large = false }) {
         }}
       >
         {images.map((url, i) => (
-          <img
-            key={url + i}
-            src={url}
-            alt={title + ' screenshot ' + (i + 1)}
-            loading="lazy"
-            draggable={false}
-          />
+          <div className="screenshot-slide" key={url + i}>
+            <img
+              src={url}
+              alt={title + ' screenshot ' + (i + 1)}
+              loading="lazy"
+              draggable={false}
+            />
+          </div>
         ))}
       </div>
       {images.length > 1 && (
         <div className="carousel-controls">
           <button
             type="button"
-            className="icon-btn"
+            className="carousel-arrow carousel-prev"
             aria-label="Previous screenshot"
             disabled={index === 0}
             onClick={() => move(index - 1)}
           >
             <ChevronLeft size={18} />
           </button>
-          <span aria-live="polite">
+          <span className="sr-only" aria-live="polite">
             {index + 1} / {images.length}
           </span>
           <button
             type="button"
-            className="icon-btn"
+            className="carousel-arrow carousel-next"
             aria-label="Next screenshot"
             disabled={index >= images.length - 1}
             onClick={() => move(index + 1)}

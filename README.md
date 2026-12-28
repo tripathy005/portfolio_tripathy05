@@ -22,7 +22,9 @@ The initial profile and projects are inserted into the database on first startup
 - Contact persists into MongoDB before sending a Resend notification. Failed delivery is shown in the inbox and can be retried. No visitor mailbox login needed.
 - Admin overview, inbox read/unread, starred, archived, deletion, reply via email client, project CRUD and editable profile/skills/experience/education/links.
 - Cloudinary uploads for project screenshots, experience logos and resume PDFs. Screenshots can be reordered and removed from the project. Legacy screenshot URLs remain supported.
-- Theme toggle (dark by default), screenshot carousels and styled HTML contact emails.
+- Shared public/admin theme toggle (dark by default), fixed-ratio screenshot galleries with overlay arrows, and styled HTML contact emails.
+- Dedicated `/resume` route renders the uploaded PDF in React-PDF with page navigation and a download button; no browser-native PDF viewer is needed. The viewer and PDF worker load only when opened.
+- Responsive admin profile editor with sections and shared Save profile action; viewport-sticky navigation keeps theme and sign out accessible.
 - Removing or replacing an upload removes its reference from the portfolio when saved; the original Cloudinary asset is retained. Delete unused files manually in the Cloudinary console.
 
 ## Cloudinary setup
@@ -43,7 +45,7 @@ In the admin dashboard, open Projects to upload up to 12 JPEG, PNG or WebP scree
 
 - `main.jsx`: React entry point only.
 - `App.jsx`: routes and providers.
-- `pages/`: home, projects, case study, admin and login.
+- `pages/`: home, projects, case study, resume viewer, admin and login.
 - `components/common/`, `components/layout/`, `components/portfolio/`, `components/admin/`: reusable UI and feature components.
 - `context/`: portfolio data and theme state.
 - `services/`: HTTP API and upload calls.
@@ -66,5 +68,6 @@ Serve the Vite build with Express (single origin) by setting `NODE_ENV=productio
 - Confirm your profile links, education/certifications, internship dates and project descriptions.
 - Add real screenshots, live demo URLs and resume.
 - Test desktop and mobile, send a real contact message, confirm MongoDB persistence and email notification.
-- Check admin login, authorization, inbox and project/profile editing.
+- Check admin login, authorization, inbox and project/profile editing. Switch profile sections before saving to confirm draft values persist; verify mobile layout and sticky sign out.
+- Upload portrait, landscape and square screenshots and verify equal media sizes, overlay navigation and swipe. Open Resume from the public navbar; confirm all PDF pages are viewable and Download resume still downloads the original.
 - Merge into main only after review and explicit approval.
