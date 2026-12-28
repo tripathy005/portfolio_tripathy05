@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, ArrowUpRight, Sun, Moon } from 'lucide-react';
+import { Menu, X, FileText } from 'lucide-react';
 import { useData } from '../../context/DataContext.jsx';
-import { useTheme } from '../../context/ThemeContext.jsx';
-import Ext from '../common/Ext.jsx';
+import ThemeToggle from '../common/ThemeToggle.jsx';
 
 export default function Navbar() {
   const { profile: p } = useData();
-  const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
@@ -18,13 +16,7 @@ export default function Navbar() {
           satyaprakash<span>.</span>
         </Link>
         <div className="nav-actions">
-          <button
-            className="icon-btn"
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            onClick={toggleTheme}
-          >
-            {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
-          </button>
+          <ThemeToggle />
           <button
             className="nav-toggle"
             aria-label={open ? 'Close menu' : 'Open menu'}
@@ -45,10 +37,10 @@ export default function Navbar() {
               {label}
             </Link>
           ))}
-          {p.resumeUrl && (
-            <Ext className="button secondary" href={p.resumeUrl}>
-              Resume <ArrowUpRight size={14} />
-            </Ext>
+          {(p.resumeAsset?.url || p.resumeUrl) && (
+            <Link className="button secondary" to="/resume" onClick={() => setOpen(false)}>
+              Resume <FileText size={15} />
+            </Link>
           )}
         </nav>
       </div>
