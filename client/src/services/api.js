@@ -1,9 +1,10 @@
 export async function api(path, options = {}) {
+  const { onCleanupPending, ...requestOptions } = options;
   const method = options.method || 'GET';
   const multipart = options.body instanceof FormData;
   const res = await fetch('/api' + path, {
     credentials: 'same-origin',
-    ...options,
+    ...requestOptions,
     headers: { ...(multipart ? {} : { 'Content-Type': 'application/json' }), ...options.headers },
     body: ['GET', 'HEAD'].includes(method)
       ? undefined
@@ -17,6 +18,7 @@ export async function api(path, options = {}) {
     error.status = res.status;
     throw error;
   }
+  if (res.headers.get('X-Asset-Cleanup-Pending') === 'true') onCleanupPending?.();
   return data;
 }
 export function uploadAsset(kind, file) {
