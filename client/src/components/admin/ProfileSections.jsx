@@ -67,7 +67,12 @@ export function PersonalDetails({ profile, change, setProfile, onBusy }) {
           onBusy={onBusy}
         />
         {profile.resumeUrl && !profile.resumeAsset && (
-          <p className="small">Current resume: {profile.resumeUrl}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="small">Current resume: {profile.resumeUrl}</p>
+            <button type="button" className="button secondary" onClick={() => change('resumeUrl', '')}>
+              Remove link
+            </button>
+          </div>
         )}
       </div>
     </div>
