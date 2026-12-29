@@ -24,6 +24,7 @@ export default function ProjectManager({ refresh }) {
   const { projects } = useData();
   const [edit, setEdit] = useState(null),
     [error, setError] = useState(''),
+    [notice, setNotice] = useState(''),
     [busy, setBusy] = useState(false),
     [uploads, setUploads] = useState(0);
   const save = async (e) => {
@@ -31,6 +32,7 @@ export default function ProjectManager({ refresh }) {
     if (uploads) return;
     setBusy(true);
     setError('');
+    setNotice('');
     const f = Object.fromEntries(new FormData(e.currentTarget));
     const data = {
       slug: f.slug,
@@ -56,6 +58,7 @@ export default function ProjectManager({ refresh }) {
       await api('/admin/projects' + (edit._id ? '/' + edit._id : ''), {
         method: edit._id ? 'PUT' : 'POST',
         body: data,
+        onCleanupPending: () => setNotice('Project saved. Some file deletions will retry on a later save.'),
       });
       await refresh();
       setEdit(null);
@@ -67,8 +70,10 @@ export default function ProjectManager({ refresh }) {
   };
   const remove = async (p) => {
     if (!p._id || !confirm('Delete ' + p.title + '?')) return;
+    setError('');
+    setNotice('');
     try {
-      await api('/admin/projects/' + p._id, { method: 'DELETE' });
+      await api('/admin/projects/' + p._id, { method: 'DELETE', onCleanupPending: () => setNotice('Project deleted. Some file deletions will retry on a later save.') });
       await refresh();
     } catch (e) {
       setError(e.message);
@@ -86,6 +91,7 @@ export default function ProjectManager({ refresh }) {
         </button>
       </SectionTitle>
       {error && <p className="error">{error}</p>}
+      {notice && <p className="small" role="status">{notice}</p>}
       {edit && (
         <form className="panel admin-form" key={edit._id || 'new'} onSubmit={save}>
           <div className="section-title">
