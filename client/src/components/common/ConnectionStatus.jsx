@@ -8,7 +8,7 @@ export default function ConnectionStatus() {
 
   const recovering = connection === 'recovering';
   return (
-    <aside className="fixed bottom-3 left-3 right-3 z-30 flex max-w-sm items-center gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] shadow-lg sm:right-auto sm:bottom-5 sm:left-5">
+    <aside className="fixed bottom-3 left-3 right-3 z-30 flex max-w-sm items-center gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-xs text-[var(--text)] shadow-lg sm:right-auto sm:bottom-5 sm:left-5 max-[621px]:[.admin-shell~&]:bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))]">
       <span role="status" className="flex flex-1 items-center gap-2">
         {recovering ? (
           <><LoaderCircle size={15} className="shrink-0 motion-safe:animate-spin" aria-hidden="true" /> Connecting to server…</>
