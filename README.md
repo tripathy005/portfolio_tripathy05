@@ -52,9 +52,9 @@ In the admin dashboard, open Projects to upload up to 12 JPEG, PNG or WebP scree
 
 ### Cold-start recovery
 
-The frontend keeps the bundled public data visible while it checks `/api/health` and loads live profile and project data. Reads retry temporary network errors and HTTP 502/503/504 at five-second intervals within a 90-second window (15-second maximum per read attempt). The initial public refresh shares one deadline, cancels superseded reads, and updates the page when the server becomes ready. If recovery fails, a small status message offers manual retry. Admin session failures other than 401 show a connection error instead of treating the user as signed out; profile and project editors wait for live data.
+The frontend keeps the bundled public data visible while it checks `/api/health` and loads live profile and project data. Reads retry temporary network errors and HTTP 502/503/504 at five-second intervals within a 180-second window (60-second maximum per read attempt). The initial public refresh shares one deadline, cancels superseded reads, and updates the page when the server becomes ready. If recovery fails, a small status message offers manual retry. Admin session failures other than 401 show a connection error instead of treating the user as signed out; profile and project editors wait for live data.
 
-Before sending a mutation (including contact, login, uploads and admin changes), the client checks backend readiness with a read-only health request. The mutation itself is submitted at most once and is never automatically replayed. No permanent polling, external monitor, new credentials, Axios dependency, or hosting change is required. Free Render cold starts can still occur, and a persistent upstream outage requires investigation.
+Before sending a mutation (including contact, login, uploads and admin changes), the client checks backend readiness with a read-only health request. The mutation itself is submitted at most once and is never automatically replayed. If the Pages proxy reports an upstream failure, or the production frontend encounters a temporary gateway/network failure, it also attempts a credential-free GET to the public Render health endpoint (maximum one per minute per browser tab, only during an active recovery). The opaque browser response is not treated as proof of readiness; same-origin API reads still have to succeed. The proxy secret, session cookies and all other data remain on the normal protected proxy path. The static Content Security Policy allows the exact portfolio Render origin for this probe. The proxy sends a diagnostic result and logs only the request category, method, upstream status and elapsed time for temporary failures; inspect Pages Function logs when diagnosing an outage. No permanent polling, external monitor, new credentials, Axios dependency, or hosting change is required. Free Render cold starts can still occur, and a persistent upstream outage requires investigation.
 
 ## Build and verify
 
@@ -64,7 +64,7 @@ npm run build
 
 Automated test files and the test-only dependency were removed after local checks at the owner’s request. Verify real database, Cloudinary and email delivery after setting environment variables. To preview the built UI without a server, run `npm run preview -w client`; public pages use the bundled seed data if the API is unavailable. Contact and admin need the server.
 
-## Production: Cloudflare Pages + Render (not deployed yet)
+## Production: Cloudflare Pages + Render
 
 The React frontend and private admin routes run on Cloudflare Pages. Express runs as a separate Render web service. The Pages Function at `functions/api/[[path]].js` proxies only `/api` requests to Render, preserving the JWT cookie, uploads and downloads. React continues using relative API URLs, just like the local Vite proxy. No cross-site admin cookies or frontend API URL are required. Static pages and assets do not invoke the Function.
 
@@ -131,7 +131,7 @@ The root-level `functions/` directory must remain next to the root package.json,
 - Test `/api/health` through Pages, admin sign-in/out, protected CRUD, the public contact form, inbox, uploads and resume viewing/download.
 - Confirm a direct request to Render's protected API without the proxy secret returns 403, and a request through Pages without an admin session returns 401 for admin-only data.
 - Confirm weather/geolocation, light/dark themes and browser console/CSP on desktop and mobile.
-- Free Render services can sleep, so the initial API request may be slow. The proxy returns JSON errors rather than upstream HTML when unavailable; retry after the service wakes. Rate limits are per visitor but in-memory and reset on backend restart. The proxy is not a substitute for authentication, validation or abuse monitoring.
+- Free Render services can sleep, so the initial API request may be slow. The proxy returns JSON errors rather than upstream HTML when unavailable; the frontend attempts a bounded public health wake-up probe and retries through the proxy. If migrating the Render origin, update the exact public health URL and static CSP together. Rate limits are per visitor but in-memory and reset on backend restart. The proxy is not a substitute for authentication, validation or abuse monitoring.
 
 Local development is unchanged. To use the previous single-origin deployment instead, leave API_ONLY off and API_PROXY_SECRET unset, build with `npm run build`, then serve the frontend with `npm start` and set FRONTEND_ORIGIN to the actual HTTPS website.
 
