@@ -4,6 +4,7 @@ import DataProvider from './context/DataContext.jsx';
 import ThemeProvider from './context/ThemeContext.jsx';
 import WeatherProvider from './context/WeatherContext.jsx';
 import Scroll from './components/common/Scroll.jsx';
+import ConnectionStatus from './components/common/ConnectionStatus.jsx';
 import Home from './pages/Home.jsx';
 import Projects from './pages/Projects.jsx';
 import Detail from './pages/ProjectDetail.jsx';
@@ -33,6 +34,7 @@ export default function App() {
               <Route path="/admin/*" element={<Admin />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <ConnectionStatus />
           </DataProvider>
         </WeatherProvider>
       </ThemeProvider>
