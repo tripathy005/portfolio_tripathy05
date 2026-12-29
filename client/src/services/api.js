@@ -1,11 +1,32 @@
-export const RECOVERY_WINDOW_MS = 90_000;
-const READ_TIMEOUT_MS = 15_000;
+export const RECOVERY_WINDOW_MS = 180_000;
+const READ_TIMEOUT_MS = 60_000;
 const RETRY_DELAY_MS = 5_000;
 const RETRY_STATUSES = new Set([502, 503, 504]);
+const PUBLIC_HEALTH_URL = 'https://satyaprakash-portfolio-api.onrender.com/api/health';
+const WAKE_COOLDOWN_MS = 60_000;
+let lastWakeAt = -Infinity;
 
-function apiError(message, status) {
+// Only this deployment's public health endpoint is allowed. The opaque result
+// is never used to declare readiness; same-origin reads must still succeed.
+function requestWakeUp(error) {
+  const advertised = error.wakeUrl === PUBLIC_HEALTH_URL;
+  const productionFailure = typeof location !== 'undefined' &&
+    location.origin === 'https://satyaprakash-portfolio.pages.dev' &&
+    isTemporaryApiError(error);
+  if ((!advertised && !productionFailure) || Date.now() - lastWakeAt < WAKE_COOLDOWN_MS) return;
+  lastWakeAt = Date.now();
+  // Fire only on a failed foreground read; no background interval, credentials,
+  // auth headers, redirects or request body. Bound the request independently.
+  void fetch(PUBLIC_HEALTH_URL, {
+    method: 'GET', mode: 'no-cors', credentials: 'omit', cache: 'no-store',
+    redirect: 'error', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(60_000),
+  }).catch(() => {});
+}
+
+function apiError(message, status, wakeUrl) {
   const error = Error(message);
   error.status = status;
+  error.wakeUrl = wakeUrl;
   return error;
 }
 
@@ -59,7 +80,7 @@ async function request(path, options, signal) {
     }
   }
   if (!res.ok) {
-    throw apiError(data?.error || 'Unable to connect. Please try again.', res.status);
+    throw apiError(data?.error || 'Unable to connect. Please try again.', res.status, res.headers.get('X-Portfolio-Wake-Url'));
   }
   if (path === '/health' && method === 'GET' && data?.status !== 'ok') {
     throw apiError('Backend is not ready yet.', 503);
@@ -81,6 +102,7 @@ async function readWithRecovery(path, options) {
       if (signal?.aborted) throw signal.reason;
       if (!isTemporaryApiError(error)) throw error;
       lastError = error;
+      requestWakeUp(error);
       const remaining = deadline - Date.now();
       if (remaining <= 0) break;
       onRetry?.();
