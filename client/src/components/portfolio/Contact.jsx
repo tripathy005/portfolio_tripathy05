@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import Social from '../common/Social.jsx';
 import { api } from '../../services/api.js';
@@ -7,15 +7,19 @@ export default function Contact() {
   const [status, setStatus] = useState(''),
     [busy, setBusy] = useState(false),
     [ok, setOk] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
     setBusy(true);
+    setRecovering(false);
     setStatus('');
     setOk(false);
     try {
       const result = await api('/contact', {
         method: 'POST',
+        onRetry: () => setRecovering(true),
+        onBackendReady: () => setRecovering(false),
         body: Object.fromEntries(new FormData(form)),
       });
       setOk(true);
@@ -25,6 +29,7 @@ export default function Contact() {
       setStatus(err.message);
     } finally {
       setBusy(false);
+      setRecovering(false);
     }
   }
   return (
@@ -74,7 +79,7 @@ export default function Contact() {
           </label>
           <p className="small">Your details are used only to respond to your message.</p>
           <button className="button primary" disabled={busy}>
-            {busy ? 'Sending…' : 'Send message'} <ArrowRight size={16} />
+            {busy ? (recovering ? 'Connecting…' : 'Sending…') : 'Send message'} <ArrowRight size={16} />
           </button>
           {status && (
             <p role="status" className={ok ? 'notice' : 'error'}>

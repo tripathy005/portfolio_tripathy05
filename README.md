@@ -50,6 +50,12 @@ In the admin dashboard, open Projects to upload up to 12 JPEG, PNG or WebP scree
 - `context/`: portfolio data and theme state.
 - `services/`: HTTP API and upload calls.
 
+### Cold-start recovery
+
+The frontend keeps the bundled public data visible while it checks `/api/health` and loads live profile and project data. Reads retry temporary network errors and HTTP 502/503/504 at five-second intervals within a 90-second window (15-second maximum per read attempt). The initial public refresh shares one deadline, cancels superseded reads, and updates the page when the server becomes ready. If recovery fails, a small status message offers manual retry. Admin session failures other than 401 show a connection error instead of treating the user as signed out; profile and project editors wait for live data.
+
+Before sending a mutation (including contact, login, uploads and admin changes), the client checks backend readiness with a read-only health request. The mutation itself is submitted at most once and is never automatically replayed. No permanent polling, external monitor, new credentials, Axios dependency, or hosting change is required. Free Render cold starts can still occur, and a persistent upstream outage requires investigation.
+
 ## Build and verify
 
 ```bash

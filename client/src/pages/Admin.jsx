@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useData } from '../context/DataContext.jsx';
 import { api } from '../services/api.js';
 import AdminLogin from './AdminLogin.jsx';
@@ -13,32 +14,71 @@ export default function Admin() {
     [messages, setMessages] = useState([]),
     [tab, setTab] = useState('Overview'),
     [err, setErr] = useState('');
-  const { projects, refresh } = useData();
+  const { projects, refresh, hasLiveData, connection } = useData();
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const [sessionError, setSessionError] = useState('');
+  const [sessionRecovering, setSessionRecovering] = useState(false);
+  const messageRequest = useRef(null);
   async function reload() {
+    messageRequest.current?.abort();
+    const controller = new AbortController();
+    messageRequest.current = controller;
     try {
-      setMessages(await api('/admin/messages'));
+      const result = await api('/admin/messages', { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setMessages(result);
       setErr('');
     } catch (e) {
+      if (controller.signal.aborted) return;
       if (e.status === 401) setAuth(false);
       else setErr(e.message);
+    } finally {
+      if (messageRequest.current === controller) messageRequest.current = null;
     }
   }
   useEffect(() => {
-    api('/admin/session')
-      .then(() => setAuth(true))
-      .catch(() => setAuth(false));
-  }, []);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setSessionError('');
+    setSessionRecovering(false);
+    api('/admin/session', {
+      signal,
+      onRetry: () => setSessionRecovering(true),
+    })
+      .then(() => { if (!signal.aborted) setAuth(true); })
+      .catch((error) => {
+        if (signal.aborted) return;
+        if (error.status === 401) setAuth(false);
+        else setSessionError(error.message);
+      });
+    return () => controller.abort();
+  }, [sessionAttempt]);
   useEffect(() => {
     if (auth) {
       reload();
       refresh();
+    } else {
+      setMessages([]);
     }
+    return () => messageRequest.current?.abort();
   }, [auth]);
-  if (auth === null) return <div className="empty">Checking session…</div>;
+  if (auth === null) return (
+    <main className="empty">
+      <p role="status">{sessionError || (sessionRecovering ? 'Connecting to server…' : 'Checking session…')}</p>
+      {sessionError && (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          <button type="button" className="button primary" onClick={() => setSessionAttempt((n) => n + 1)}>Retry connection</button>
+          <Link to="/" className="button secondary">Return to portfolio</Link>
+        </div>
+      )}
+    </main>
+  );
   if (!auth) return <AdminLogin onLogin={() => setAuth(true)} />;
   async function logout() {
     try {
       await api('/admin/logout', { method: 'POST', body: {} });
+      messageRequest.current?.abort();
+      setMessages([]);
       setAuth(false);
     } catch (e) {
       setErr(e.message);
@@ -58,8 +98,15 @@ export default function Admin() {
           />
         )}
         {tab === 'Inbox' && <Inbox messages={messages} reload={reload} />}{' '}
-        {tab === 'Projects' && <ProjectManager refresh={refresh} />}{' '}
-        {tab === 'Profile' && <ProfileManager refresh={refresh} />}
+        {['Projects', 'Profile'].includes(tab) && !hasLiveData && (
+          <p role="status" className="panel empty">
+            {connection === 'unavailable'
+              ? 'Live data is unavailable. Retry the connection before editing.'
+              : 'Waiting for live portfolio data before editing…'}
+          </p>
+        )}
+        {tab === 'Projects' && hasLiveData && <ProjectManager refresh={refresh} />}
+        {tab === 'Profile' && hasLiveData && <ProfileManager refresh={refresh} />}
       </div>
     </main>
   );
