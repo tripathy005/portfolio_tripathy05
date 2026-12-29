@@ -63,3 +63,20 @@ export function createAssetUploader(env) {
     };
   };
 }
+
+export function createAssetDestroyer(env) {
+  return async ({ publicId, resourceType }) => {
+    if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET)
+      throw Error('Cloudinary is not configured');
+    const result = await cloudinary.uploader.destroy(publicId, {
+      cloud_name: env.CLOUDINARY_CLOUD_NAME,
+      api_key: env.CLOUDINARY_API_KEY,
+      api_secret: env.CLOUDINARY_API_SECRET,
+      resource_type: resourceType,
+      type: 'upload',
+      invalidate: true,
+      timeout: 10000,
+    });
+    if (!['ok', 'not found'].includes(result?.result)) throw Error('Cloudinary deletion failed');
+  };
+}
