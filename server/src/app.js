@@ -1,5 +1,6 @@
 import express from 'express';
-import { receiveAsset, checkAsset, createAssetUploader } from './assets.js';
+import { receiveAsset, checkAsset, createAssetUploader, createAssetDestroyer } from './assets.js';
+import { createAssetCleanup } from './assetCleanup.js';
 import { contactEmail } from './emailTemplate.js';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -11,7 +12,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { Resend } from 'resend';
 import mongoose from 'mongoose';
-import { Message, Project, Profile } from './models.js';
+import { Message, Project, Profile, AssetCleanup } from './models.js';
 import {
   contactSchema,
   loginSchema,
@@ -26,11 +27,13 @@ const seed = JSON.parse(
   fs.readFileSync(new URL('../../shared/portfolio.json', import.meta.url), 'utf8'),
 );
 const cookie = 'portfolio_admin';
+const plainProject = (project) => project.toObject ? project.toObject() : project;
 export function createApp({
   env = process.env,
-  models = { Message, Project, Profile },
+  models = { Message, Project, Profile, AssetCleanup },
   mailer,
   assetUploader,
+  assetDestroyer,
 } = {}) {
   const app = express(),
     production = env.NODE_ENV === 'production';
@@ -60,6 +63,14 @@ export function createApp({
   }
   const db = models;
   const uploadAsset = assetUploader || createAssetUploader(env);
+  const cleanup = createAssetCleanup({
+    db,
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    destroyAsset: assetDestroyer || createAssetDestroyer(env),
+  });
+  async function finishCleanup(res) {
+    if (await cleanup.flush()) res.set('X-Asset-Cleanup-Pending', 'true');
+  }
   const origins = new Set([env.FRONTEND_ORIGIN || 'http://localhost:5173']);
   const opts = {
     httpOnly: true,
@@ -271,32 +282,46 @@ export function createApp({
     if (!x) return res.status(409).json({ error: 'Only failed deliveries can be retried' });
     res.json({ delivery: await deliver(x) });
   });
-  app.post('/api/admin/projects', async (req, res) =>
-    res.status(201).json(await db.Project.create(parse(projectSchema, req.body))),
-  );
-  app.put('/api/admin/projects/:id', validId, async (req, res) => {
+  app.post('/api/admin/projects', async (req, res) => cleanup.serialize(async () => {
+    const project = await db.Project.create(parse(projectSchema, req.body));
+    await finishCleanup(res);
+    res.status(201).json(project);
+  }));
+  app.put('/api/admin/projects/:id', validId, async (req, res) => cleanup.serialize(async () => {
+    const data = parse(projectSchema, req.body);
+    const old = await db.Project.findById(req.params.id);
+    if (!old) return res.status(404).json({ error: 'Project not found' });
+    await cleanup.enqueue(old, { ...plainProject(old), ...data });
     const x = await db.Project.findByIdAndUpdate(
       req.params.id,
-      { $set: parse(projectSchema, req.body) },
+      { $set: data },
       { new: true, runValidators: true },
     );
     if (!x) return res.status(404).json({ error: 'Project not found' });
+    await finishCleanup(res);
     res.json(x);
-  });
-  app.delete('/api/admin/projects/:id', validId, async (req, res) => {
+  }));
+  app.delete('/api/admin/projects/:id', validId, async (req, res) => cleanup.serialize(async () => {
+    const old = await db.Project.findById(req.params.id);
+    if (!old) return res.status(404).json({ error: 'Project not found' });
+    await cleanup.enqueue(old, null);
     if (!(await db.Project.findByIdAndDelete(req.params.id)))
       return res.status(404).json({ error: 'Project not found' });
+    await finishCleanup(res);
     res.json({ ok: true });
-  });
-  app.put('/api/admin/profile', async (req, res) => {
+  }));
+  app.put('/api/admin/profile', async (req, res) => cleanup.serialize(async () => {
     const data = parse(profileSchema, req.body);
+    const old = await db.Profile.findOne({ key: 'main' });
+    await cleanup.enqueue(old?.data, data);
     await db.Profile.findOneAndUpdate(
       { key: 'main' },
       { $set: { data } },
       { upsert: true, new: true },
     );
+    await finishCleanup(res);
     res.json(data);
-  });
+  }));
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found' }));
   if (production && !apiOnly) {
     const dir = fileURLToPath(new URL('../../client/dist/', import.meta.url));

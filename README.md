@@ -1,6 +1,6 @@
 # Satyaprakash | Developer Portfolio
 
-MERN portfolio with React + Vite + Tailwind CSS, Express, MongoDB, JWT, Resend and Cloudinary. This is the redesign; the original `main` branch remains unchanged.
+MERN portfolio with React + Vite + Tailwind CSS, Express, MongoDB, JWT, Resend and Cloudinary. The redesigned portfolio is on the `main` branch; the original version is preserved separately.
 
 ## Local setup
 
@@ -25,7 +25,7 @@ The initial profile and projects are inserted into the database on first startup
 - Shared public/admin theme toggle (dark by default), fixed-ratio screenshot galleries with overlay arrows, and styled HTML contact emails.
 - Dedicated `/resume` route renders the uploaded PDF in React-PDF with page navigation and a download button; no browser-native PDF viewer is needed. The viewer and PDF worker load only when opened.
 - Responsive admin profile editor with sections and shared Save profile action; viewport-sticky navigation keeps theme and sign out accessible.
-- Removing or replacing an upload removes its reference from the portfolio when saved; the original Cloudinary asset is retained. Delete unused files manually in the Cloudinary console.
+- Saving a removed or replaced resume, project screenshot, or company logo, or deleting a project, queues the old managed Cloudinary asset for deletion. Deletion happens only after the MongoDB update succeeds and no saved profile or project still references the asset. Failed deletions are stored in the AssetCleanup collection and retried on later project/profile saves. Manually linked URLs outside the portfolio’s managed upload namespace and uploads abandoned before their first save are not automatically deleted; review those in Cloudinary manually. No new environment variables are required.
 
 ## Cloudinary setup
 
@@ -50,14 +50,13 @@ In the admin dashboard, open Projects to upload up to 12 JPEG, PNG or WebP scree
 - `context/`: portfolio data and theme state.
 - `services/`: HTTP API and upload calls.
 
-## Build and test
+## Build and verify
 
 ```bash
-npm test
 npm run build
 ```
 
-Tests use dependency-injected in-memory models and mock mail and upload delivery, not a live MongoDB database or a live Resend account. Verify real database and email delivery after setting environment variables. To preview the built UI without a server, run `npm run preview -w client`; public pages use the bundled seed data if the API is unavailable. Contact and admin need the server.
+Automated test files and the test-only dependency were removed after local checks at the owner’s request. Verify real database, Cloudinary and email delivery after setting environment variables. To preview the built UI without a server, run `npm run preview -w client`; public pages use the bundled seed data if the API is unavailable. Contact and admin need the server.
 
 ## Production: Cloudflare Pages + Render (not deployed yet)
 
@@ -65,7 +64,7 @@ The React frontend and private admin routes run on Cloudflare Pages. Express run
 
 ### 1. Prepare the Render backend
 
-Create a **Web Service**, choose the GitHub repository, and select `portfolio-redesign` (or the reviewed branch when ready).
+Create a **Web Service**, choose the GitHub repository, and select `main` after merging the reviewed changes.
 
 | Setting | Value |
 | --- | --- |
@@ -147,8 +146,4 @@ The browser calls Open-Meteo (weather) and BigDataCloud's free client-side rever
 
 Selected Work remains a grid on desktop and uses a swipeable, horizontally snapping carousel below 1024px or on touch-only devices. On smaller screens, swiping advances projects and the existing overlay arrows advance screenshots. The separate All Projects page remains unchanged.
 
-Run the new weather-service and responsive-rule unit tests separately with:
 
-```bash
-node --test client/test/*.test.js
-```

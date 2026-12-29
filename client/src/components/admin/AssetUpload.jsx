@@ -49,7 +49,7 @@ export default function AssetUpload({
         />
       </label>
       <p className="small">
-        {busy ? 'Uploading to Cloudinary…' : 'Maximum 8 MB per file. Save the form to publish.'}
+        {busy ? 'Uploading to Cloudinary…' : 'Maximum 8 MB per file. Save the form to publish changes and remove unused saved uploads.'}
       </p>
       {value.map((asset, i) => (
         <div className="asset-preview" key={asset.publicId}>

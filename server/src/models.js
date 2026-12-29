@@ -45,3 +45,15 @@ const profileSchema = new Schema(
 export const Message = mongoose.model('Message', messageSchema);
 export const Project = mongoose.model('Project', projectSchema);
 export const Profile = mongoose.model('Profile', profileSchema);
+
+// Durable retry records; only server-validated portfolio asset identities are stored.
+const assetCleanupSchema = new Schema(
+  {
+    _id: String,
+    publicId: { type: String, required: true },
+    resourceType: { type: String, enum: ['raw', 'image'], required: true },
+    url: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+export const AssetCleanup = mongoose.model('AssetCleanup', assetCleanupSchema);
