@@ -86,9 +86,9 @@ export default function Admin() {
   }
 
   return (
-    <main className="admin-shell">
+    <main className="admin-shell max-[621px]:grid-rows-[auto_1fr]">
       <AdminSidebar tab={tab} setTab={setTab} logout={logout} />
-      <div className="admin-main">
+      <div className="admin-main max-[621px]:pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))]!">
         {err && <p className="error">{err}</p>}
         {tab === 'Overview' && (
           <DashboardOverview
