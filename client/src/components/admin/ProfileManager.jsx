@@ -19,9 +19,10 @@ export default function ProfileManager({ refresh }) {
     setStatus('');
     setBusy(true);
     try {
-      await api('/admin/profile', { method: 'PUT', body: p });
+      let cleanupPending = false;
+      await api('/admin/profile', { method: 'PUT', body: p, onCleanupPending: () => { cleanupPending = true; } });
       await refresh();
-      setStatus('Profile saved.');
+      setStatus(cleanupPending ? 'Profile saved. Some file deletions will retry on a later save.' : 'Profile saved.');
     } catch (e) {
       setStatus(e.message);
     } finally {
