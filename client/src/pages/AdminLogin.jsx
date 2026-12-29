@@ -6,14 +6,18 @@ import { Eye, EyeOff, X } from 'lucide-react';
 export default function AdminLogin({ onLogin }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
+    setRecovering(false);
     setError('');
     try {
       await api('/admin/login', {
         method: 'POST',
+        onRetry: () => setRecovering(true),
+        onBackendReady: () => setRecovering(false),
         body: Object.fromEntries(new FormData(e.currentTarget)),
       });
       onLogin();
@@ -21,6 +25,7 @@ export default function AdminLogin({ onLogin }) {
       setError(x.message);
     } finally {
       setBusy(false);
+      setRecovering(false);
     }
   }
   return (
@@ -69,7 +74,7 @@ export default function AdminLogin({ onLogin }) {
           </span>
         </div>
         <button className="button primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? (recovering ? 'Connecting…' : 'Signing in…') : 'Sign in'}
         </button>
         {error && (
           <p className="error" role="alert">
